@@ -1,0 +1,22 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "short-video-provenance-kit"
+version = "0.1.0"
+description = "Lightweight flip-resistant dHash deduplication, wrapper/letterbox crop estimation, and OCR overlay triage for short-form video."
+readme = "README.md"
+license = {text = "MIT"}
+authors = [{name = "Hieu Nguyen"}]
+requires-python = ">=3.10"
+dependencies = [
+    "numpy>=1.24",
+    "pillow>=10.0",
+]
+
+[project.scripts]
+svpk = "svpk.cli:main"
+
+[project.urls]
+Homepage = "https://orcid.org/0009-0002-1370-0658"
