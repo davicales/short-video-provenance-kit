@@ -8,7 +8,13 @@ from pathlib import Path
 
 from PIL import Image
 
-from .core import OverlayBox, compare_flip_invariant, estimate_content_box, triage_overlays
+from .core import (
+    OverlayBox,
+    audit_video_frames,
+    compare_flip_invariant,
+    estimate_content_box,
+    triage_overlays,
+)
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -24,6 +30,9 @@ def main(argv: list[str] | None = None) -> int:
     p_crop.add_argument("frame", type=Path)
     p_crop.add_argument("--border-std", type=float, default=16.0)
 
+    p_vid = sub.add_parser("audit-video", help="Extract multi-offset fingerprints & crop ratios from a video via ffmpeg")
+    p_vid.add_argument("video", type=Path)
+
     p_tri = sub.add_parser("triage", help="Classify OCR overlay boxes JSON into salvage/discard action")
     p_tri.add_argument("boxes_json", type=Path, help='JSON list of {"center_y": float, "area": float, "score": float}')
 
@@ -34,6 +43,8 @@ def main(argv: list[str] | None = None) -> int:
     elif args.cmd == "crop":
         with Image.open(args.frame) as img:
             out = estimate_content_box(img, border_std_threshold=args.border_std)
+    elif args.cmd == "audit-video":
+        out = audit_video_frames(str(args.video))
     else:
         raw = json.loads(args.boxes_json.read_text(encoding="utf-8"))
         boxes = [OverlayBox(center_y=float(x["center_y"]), area=float(x["area"]), score=float(x.get("score", 1.0))) for x in raw]

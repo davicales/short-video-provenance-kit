@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "short-video-provenance-kit"
-version = "0.1.0"
-description = "Lightweight flip-resistant dHash deduplication, wrapper/letterbox crop estimation, and OCR overlay triage for short-form video."
+version = "0.2.0"
+description = "Lightweight flip-resistant dHash/pHash deduplication, wrapper/letterbox crop estimation, video audit CLI, and OCR overlay triage for short-form video."
 readme = "README.md"
 license = {text = "MIT"}
 authors = [{name = "Hieu Nguyen"}]
@@ -20,3 +20,6 @@ svpk = "svpk.cli:main"
 
 [project.urls]
 Homepage = "https://orcid.org/0009-0002-1370-0658"
+Repository = "https://github.com/davicales/short-video-provenance-kit"
+Dataset = "https://doi.org/10.5281/zenodo.25677568"
+Demo = "https://huggingface.co/spaces/cetha/short-video-provenance-auditor"

@@ -112,6 +112,88 @@ class OverlayBox:
     score: float = 1.0
 
 
+def compute_ahash(image: Image.Image, hash_size: int = 8) -> str:
+    """Compute a hex-encoded average hash (aHash)."""
+    gray = image.convert("L").resize((hash_size, hash_size), Image.Resampling.LANCZOS)
+    arr = np.asarray(gray, dtype=np.float32)
+    bits = 0
+    for val in (arr >= arr.mean()).flatten():
+        bits = (bits << 1) | int(val)
+    hex_len = (hash_size * hash_size + 3) // 4
+    return f"{bits:0{hex_len}x}"
+
+
+def _dct_1d(x: np.ndarray) -> np.ndarray:
+    n = x.shape[-1]
+    k = np.arange(n)[:, None]
+    i = np.arange(n)[None, :]
+    basis = np.cos(np.pi * (2 * i + 1) * k / (2 * n))
+    basis[0, :] *= np.sqrt(1.0 / n)
+    basis[1:, :] *= np.sqrt(2.0 / n)
+    return x @ basis.T
+
+
+def compute_phash(image: Image.Image, hash_size: int = 8, highfreq_factor: int = 4) -> str:
+    """Compute a dependency-free 64-bit DCT perceptual hash (pHash, numpy-only)."""
+    img_size = hash_size * highfreq_factor
+    gray = np.asarray(
+        image.convert("L").resize((img_size, img_size), Image.Resampling.LANCZOS),
+        dtype=np.float32,
+    )
+    dct_2d = _dct_1d(_dct_1d(gray).T).T
+    low = dct_2d[:hash_size, :hash_size].flatten()
+    med = float(np.median(low[1:]))
+    bits = 0
+    for val in (low > med):
+        bits = (bits << 1) | int(val)
+    hex_len = (hash_size * hash_size + 3) // 4
+    return f"{bits:0{hex_len}x}"
+
+
+def audit_video_frames(video_path: str, offsets: tuple[float, ...] = (0.25, 0.50, 0.75)) -> dict:
+    """
+    Sample relative-offset frames from a local video via ffmpeg/ffprobe and return
+    multi-offset (dHash, dHash_flip, pHash) fingerprints plus active content box estimates.
+    """
+    import shutil
+    import subprocess
+    import tempfile
+    from pathlib import Path
+
+    if not shutil.which("ffmpeg") or not shutil.which("ffprobe"):
+        raise RuntimeError("ffmpeg and ffprobe must be installed on PATH for audit_video_frames")
+    vp = Path(video_path)
+    if not vp.exists():
+        raise FileNotFoundError(f"Video not found: {vp}")
+    dur_raw = subprocess.check_output(
+        ["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "default=nk=1:nw=1", str(vp)],
+        text=True,
+    ).strip()
+    duration = float(dur_raw)
+    frames_out = []
+    with tempfile.TemporaryDirectory() as tmp:
+        for off in offsets:
+            t_sec = max(0.0, min(duration - 0.05, duration * off))
+            fp = Path(tmp) / f"f_{int(off * 100)}.png"
+            subprocess.check_call(
+                ["ffmpeg", "-y", "-ss", f"{t_sec:.3f}", "-i", str(vp), "-frames:v", "1", "-loglevel", "error", str(fp)]
+            )
+            with Image.open(fp) as im:
+                d_raw, d_flip = compute_dhash_pair(im)
+                p_raw = compute_phash(im)
+                box = estimate_content_box(im)
+                frames_out.append({
+                    "offset": off,
+                    "timestamp_sec": round(t_sec, 3),
+                    "dhash": d_raw,
+                    "dhash_flip": d_flip,
+                    "phash": p_raw,
+                    "area_retained_frac": box["area_retained_frac"],
+                    "ffmpeg_crop_filter": box["ffmpeg_crop_filter"],
+                })
+    return {"video": vp.name, "duration_sec": round(duration, 3), "frames": frames_out}
+
+
 def triage_overlays(
     boxes: Iterable[OverlayBox],
     *,

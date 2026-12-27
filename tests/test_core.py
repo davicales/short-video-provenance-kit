@@ -4,7 +4,9 @@ from PIL import Image
 from svpk import (
     OverlayBox,
     compare_flip_invariant,
+    compute_ahash,
     compute_dhash_pair,
+    compute_phash,
     estimate_content_box,
     hamming_hex,
     triage_overlays,
@@ -57,3 +59,14 @@ def test_triage_overlays_rules() -> None:
         OverlayBox(center_y=0.90, area=0.02, score=0.8),
     ])["region"] == "multi_region_fatal"
     assert triage_overlays([OverlayBox(center_y=0.90, area=0.25, score=0.8)])["region"] == "excessive_area_fatal"
+
+
+def test_ahash_and_phash_stability() -> None:
+    from PIL import ImageEnhance
+    orig = _asymmetric_frame()
+    bright = ImageEnhance.Brightness(orig).enhance(1.25)
+    assert len(compute_ahash(orig)) == 16
+    assert len(compute_phash(orig)) == 16
+    assert hamming_hex(compute_phash(orig), compute_phash(bright)) <= 4
+    mirrored = orig.transpose(Image.Transpose.FLIP_LEFT_RIGHT)
+    assert hamming_hex(compute_phash(orig), compute_phash(mirrored)) > 10
