@@ -1,0 +1,18 @@
+cff-version: 1.2.0
+message: "If you use short-video-provenance-kit (svpk) in research, please cite it as below."
+title: "short-video-provenance-kit (svpk)"
+type: software
+authors:
+  - family-names: "Nguyen"
+    given-names: "Hieu"
+    orcid: "https://orcid.org/0009-0002-1370-0658"
+version: "0.2.0"
+date-released: "2026-12-27"
+repository-code: "https://github.com/davicales/short-video-provenance-kit"
+license: "MIT"
+keywords:
+  - perceptual-hashing
+  - video-provenance
+  - deduplication
+  - ocr-overlay
+  - short-form-video

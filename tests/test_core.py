@@ -1,16 +1,23 @@
+import json
+from pathlib import Path
+
 import numpy as np
-from PIL import Image
+import pytest
+from PIL import Image, ImageEnhance
 
 from svpk import (
     OverlayBox,
     compare_flip_invariant,
     compute_ahash,
+    compute_dhash,
     compute_dhash_pair,
     compute_phash,
     estimate_content_box,
     hamming_hex,
     triage_overlays,
 )
+from svpk.cli import main as cli_main
+from svpk.core import audit_video_frames
 
 
 def _asymmetric_frame(w: int = 160, h: int = 240) -> Image.Image:
@@ -62,7 +69,6 @@ def test_triage_overlays_rules() -> None:
 
 
 def test_ahash_and_phash_stability() -> None:
-    from PIL import ImageEnhance
     orig = _asymmetric_frame()
     bright = ImageEnhance.Brightness(orig).enhance(1.25)
     assert len(compute_ahash(orig)) == 16
@@ -70,3 +76,64 @@ def test_ahash_and_phash_stability() -> None:
     assert hamming_hex(compute_phash(orig), compute_phash(bright)) <= 4
     mirrored = orig.transpose(Image.Transpose.FLIP_LEFT_RIGHT)
     assert hamming_hex(compute_phash(orig), compute_phash(mirrored)) > 10
+
+
+def test_negative_and_boundary_inputs() -> None:
+    img = _asymmetric_frame()
+    with pytest.raises(ValueError, match="hash_size"):
+        compute_dhash(img, hash_size=3)
+    with pytest.raises(ValueError, match="hash_size"):
+        compute_dhash(img, hash_size=17)
+    with pytest.raises(ValueError, match="equal length"):
+        hamming_hex("abcd", "ab")
+    with pytest.raises(ValueError, match="equal length"):
+        hamming_hex("", "")
+    with pytest.raises(FileNotFoundError):
+        audit_video_frames("nonexistent_video_file_12345.mp4")
+
+
+def test_uniform_frame_and_low_confidence_overlays() -> None:
+    solid = Image.new("RGB", (100, 100), color=(30, 30, 30))
+    box = estimate_content_box(solid)
+    assert box["box_xyxy"] == [0, 0, 100, 100]
+    assert box["area_retained_frac"] == 1.0
+    assert box["wrapper_area_frac"] == 0.0
+
+    # Low-score or zero-area boxes should be filtered out cleanly
+    res = triage_overlays([
+        OverlayBox(center_y=0.50, area=0.05, score=0.2),
+        OverlayBox(center_y=0.50, area=0.0, score=0.95),
+    ])
+    assert res == {"region": "none", "action": "keep", "box_count": 0, "total_area": 0.0}
+
+
+def test_distinct_frames_verdict() -> None:
+    a = _asymmetric_frame(160, 240)
+    b = Image.fromarray(np.flipud(np.asarray(a)), mode="RGB")
+    res = compare_flip_invariant(a, b, threshold=8)
+    assert res["verdict"] == "distinct"
+    assert res["distance_min"] > 8
+
+
+def test_cli_compare_crop_and_triage(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    fa = tmp_path / "a.png"
+    fb = tmp_path / "b.png"
+    boxes_json = tmp_path / "boxes.json"
+
+    img_a = _asymmetric_frame()
+    img_a.save(fa)
+    img_a.transpose(Image.Transpose.FLIP_LEFT_RIGHT).save(fb)
+    boxes_json.write_text(json.dumps([{"center_y": 0.89, "area": 0.02, "score": 0.9}]), encoding="utf-8")
+
+    assert cli_main(["compare", str(fa), str(fb), "--threshold", "10"]) == 0
+    out_cmp = json.loads(capsys.readouterr().out)
+    assert out_cmp["verdict"] == "mirror_flip_duplicate"
+
+    assert cli_main(["crop", str(fa)]) == 0
+    out_crop = json.loads(capsys.readouterr().out)
+    assert out_crop["ffmpeg_crop_filter"].startswith("crop=")
+
+    assert cli_main(["triage", str(boxes_json)]) == 0
+    out_tri = json.loads(capsys.readouterr().out)
+    assert out_tri["region"] == "bottom_banner"
+    assert out_tri["action"] == "lower_band_mask"
