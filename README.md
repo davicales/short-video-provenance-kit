@@ -1,29 +1,32 @@
 # short-video-provenance-kit (`svpk`)
 
-Lightweight, dependency-minimal toolkit for **short-form video provenance**, **flip-resistant perceptual deduplication**, **wrapper/letterbox crop estimation**, and **OCR overlay spatial triage**.
+Minimal Python CLI and library (`numpy`, `pillow`) for short-form video deduplication under horizontal mirror flips, wrapper/letterbox crop estimation, and spatial OCR overlay triage.
 
-Derived from empirical findings in **ShortVideoMeta-58K** and the **Cross-Platform Wrapper Taxonomy** study by Hieu Nguyen ([ORCID: `0009-0002-1370-0658`](https://orcid.org/0009-0002-1370-0658)).
+Derived from [ShortVideoMeta-58K](https://github.com/davicales/shortvideometa-58k) by Hieu Nguyen ([ORCID: `0009-0002-1370-0658`](https://orcid.org/0009-0002-1370-0658)).
 
-## Why This Exists
-- Unmirrored 64-bit `dHash` yields a median Hamming distance of **`30.0 / 64` bits** under trivial horizontal flip evasion (near random expectation `32`).
-- Reposted short-form videos retain a median **`57.9%` active content area** (~40% decorative wrapper borders).
-- OCR overlays cluster heavily near the bottom edge (median `center_y = 0.8913`), making most flagged clips salvageable without discard.
+## Background Numbers
+- Unflipped 64-bit `dHash` gives median Hamming distance **`30.0 / 64` bits** on horizontally mirrored re-uploads (random baseline: `32`).
+- Reposted clips in the audited set keep a median **`57.9%` active content area** (~40% decorative wrapper borders).
+- OCR overlays cluster near the bottom band (median `center_y = 0.8913`), so rule-based region triage avoids discarding every flagged clip.
 
 ## Install
 ```bash
-pip install -e .
+pip install -e ".[dev]"
 ```
 
-## Quick Usage
+## CLI Usage
 ```bash
-# Detect direct or mirror-flip near-duplicates
+# Direct or horizontal mirror-flip comparison
 svpk compare frame_a.jpg frame_b.jpg --threshold 10
 
-# Estimate active frame box & generate FFmpeg crop filter
+# Active content box & FFmpeg crop filter
 svpk crop wrapped_frame.jpg
 
 # Classify normalized OCR boxes JSON into keep / mask / crop / discard
 svpk triage boxes.json
+
+# Sample 25%/50%/75% offsets via ffmpeg/ffprobe
+svpk audit-video clip.mp4
 ```
 
 ## Python API
@@ -42,4 +45,4 @@ pytest -v
 ```
 
 ## License
-MIT License — Copyright (c) 2026 Hieu Nguyen (`0009-0002-1370-0658`).
+MIT License. Copyright (c) 2026-2027 Hieu Nguyen (`0009-0002-1370-0658`).
