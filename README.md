@@ -1,13 +1,15 @@
 # short-video-provenance-kit (`svpk`)
 
+[![CI](https://github.com/davicales/short-video-provenance-kit/actions/workflows/ci.yml/badge.svg)](https://github.com/davicales/short-video-provenance-kit/actions/workflows/ci.yml)
+
 Minimal Python CLI and library (`numpy`, `pillow`) for short-form video deduplication under horizontal mirror flips, wrapper/letterbox crop estimation, and spatial OCR overlay triage.
 
 Derived from [ShortVideoMeta-58K](https://github.com/davicales/shortvideometa-58k) by Hieu Nguyen ([ORCID: `0009-0002-1370-0658`](https://orcid.org/0009-0002-1370-0658)).
 
-## Background Numbers
+## Empirical Baselines
 - Unflipped 64-bit `dHash` gives median Hamming distance **`30.0 / 64` bits** on horizontally mirrored re-uploads (random baseline: `32`).
 - Reposted clips in the audited set keep a median **`57.9%` active content area** (~40% decorative wrapper borders).
-- OCR overlays cluster near the bottom band (median `center_y = 0.8913`), so rule-based region triage avoids discarding every flagged clip.
+- OCR overlays cluster near the bottom band (median `center_y = 0.8913`), so simple band-based triage filters out bottom-third captions without dropping clips that have clean upper frames.
 
 ## Install
 ```bash
